@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>لعبة الثعبان والخصوم</title>
+    <style>
+        body { 
+            background-color: #1e1e24; 
+            color: white; 
+            margin: 0; 
+            padding: 0; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            height: 100vh; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+        canvas { 
+            background-color: #000; 
+            box-shadow: 0 0 15px rgba(255,255,255,0.1); 
+            border-radius: 5px;
+        }
+        .controls { 
+            display: grid; 
+            grid-template-columns: 60px 60px 60px; 
+            gap: 15px; 
+            margin-top: 30px; 
+            direction: ltr;
+        }
+        .btn { 
+            width: 60px; 
+            height: 60px; 
+            background-color: #fb8500; 
+            border: none; 
+            color: white; 
+            font-size: 24px; 
+            border-radius: 15px; 
+            box-shadow: 0 4px #d00000;
+        }
+        .btn:active { 
+            background-color: #ffb703; 
+            box-shadow: 0 2px #d00000; 
+            transform: translateY(2px);
+        }
+        #up { grid-column: 2; }
+        #left { grid-column: 1; }
+        #right { grid-column: 3; }
+        #down { grid-column: 2; grid-row: 2; }
+    </style>
+</head>
+<body>
+    <h2>النتيجة: <span id="score">0</span></h2>
+    <canvas id="gameCanvas" width="300" height="300"></canvas>
+
+    <div class="controls">
+        <button class="btn" id="up">↑</button>
+        <button class="btn" id="left">←</button>
+        <button class="btn" id="right">→</button>
+        <button class="btn" id="down">↓</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const box = 15;
+        let score = 0;
+
+        // إحداثيات الثعبان والطعام
+        let snake = [{x: 9 * box, y: 10 * box}];
+        let food = {
+            x: Math.floor(Math.random() * 19 + 1) * box,
+            y: Math.floor(Math.random() * 19 + 1) * box
+        };
+
+        // نظام الخصوم (أفخاخ تزيد مع الوقت)
+        let enemies = [];
+        function spawnEnemy() {
+            enemies.push({
+                x: Math.floor(Math.random() * 19 + 1) * box,
+                y: Math.floor(Math.random() * 19 + 1) * box
+            });
+        }
+        // إضافة عدو جديد كل 5 ثواني
+        setInterval(spawnEnemy, 5000); 
+
+        let d;
+        // ربط أزرار الموبايل
+        document.getElementById('up').ontouchstart = document.getElementById('up').onmousedown = () => { if(d != "DOWN") d = "UP"; }
+        document.getElementById('down').ontouchstart = document.getElementById('down').onmousedown = () => { if(d != "UP") d = "DOWN"; }
+        document.getElementById('left').ontouchstart = document.getElementById('left').onmousedown = () => { if(d != "RIGHT") d = "LEFT"; }
+        document.getElementById('right').ontouchstart = document.getElementById('right').onmousedown = () => { if(d != "LEFT") d = "RIGHT"; }
+
+        // التحقق من الاصطدام
+        function collision(head, array) {
+            for(let i = 0; i < array.length; i++) {
+                if(head.x == array[i].x && head.y == array[i].y) return true;
+            }
+            return false;
+        }
+
+        // رسم اللعبة (تتحدث كل إطار)
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // رسم الثعبان
+            for(let i = 0; i < snake.length; i++){
+                ctx.fillStyle = (i == 0) ? "#8ecae6" : "#219ebc"; // لون الرأس والجسم
+                ctx.fillRect(snake[i].x, snake[i].y, box, box);
+            }
+
+            // رسم الطعام (أخضر)
+            ctx.fillStyle = "#a7c957";
+            ctx.fillRect(food.x, food.y, box, box);
+
+            // رسم الخصوم (بنفسجي)
+            ctx.fillStyle = "#9d4edd"; 
+            for(let i = 0; i < enemies.length; i++) {
+                ctx.fillRect(enemies[i].x, enemies[i].y, box, box);
+            }
+
+            let snakeX = snake[0].x;
+            let snakeY = snake[0].y;
+
+            if(d == "LEFT") snakeX -= box;
+            if(d == "UP") snakeY -= box;
+            if(d == "RIGHT") snakeX += box;
+            if(d == "DOWN") snakeY += box;
+
+            // عندما يأكل الثعبان الطعام
+            if(snakeX == food.x && snakeY == food.y) {
+                score += 10;
+                document.getElementById("score").innerText = score;
+                food = {
+                    x: Math.floor(Math.random() * 19 + 1) * box,
+                    y: Math.floor(Math.random() * 19 + 1) * box
+                }
+            } else {
+                // إزالة الذيل إذا لم يأكل (لكي يتحرك)
+                snake.pop();
+            }
+
+            let newHead = {x: snakeX, y: snakeY};
+
+            // الخسارة: الاصطدام بالجدار، بالنفس، أو بالخصوم
+            if(snakeX < 0 || snakeX >= canvas.width || snakeY < 0 || snakeY >= canvas.height || collision(newHead, snake) || collision(newHead, enemies)) {
+                clearInterval(game);
+                alert("انتهت اللعبة! النتيجة النهائية: " + score);
+                location.reload();
+            }
+
+            snake.unshift(newHead);
+        }
+
+        // سرعة اللعبة
+        let game = setInterval(draw, 150);
+    </script>
+</body>
+</html>
